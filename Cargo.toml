@@ -1,0 +1,10 @@
+[package]
+name = "docket"
+version = "0.1.0"
+edition = "2024"
+description = "A simple CLI reminder app."
+
+[dependencies]
+crossterm = "0.29.0"
+csv = "1.4.0"
+ratatui = "0.30.2"
