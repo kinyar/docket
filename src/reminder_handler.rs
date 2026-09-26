@@ -121,8 +121,19 @@ impl App {
 
     pub fn submit_message(&mut self) {
         self.reminders.push(self.input.clone());
+        self.write_reminders();
         self.input.clear();
         self.reset_cursor();
         self.counter += 1;
+    }
+
+    // get rid of unwraps pls
+    fn write_reminders(&self) {
+        let mut wtr = csv::Writer::from_path("src/reminders.csv").unwrap();
+        wtr.write_record(["Reminders"]).unwrap();
+        for reminder in &self.reminders {
+            wtr.write_record(&[reminder]).unwrap();
+        }
+        wtr.flush().unwrap();
     }
 }

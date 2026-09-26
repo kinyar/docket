@@ -7,6 +7,7 @@ use ratatui::symbols::border;
 use ratatui::widgets::{Block, List, ListItem, Paragraph};
 use ratatui::{DefaultTerminal, Frame};
 use std::io;
+use csv::Reader;
 
 #[derive(Debug, Default)]
 pub struct App {
@@ -28,6 +29,9 @@ pub enum InputMode {
 
 impl App {
     pub fn run(&mut self, terminal: &mut DefaultTerminal) -> io::Result<()> {
+        //read from csv
+        //add reminders to reminders list
+        self.read_reminders();
         while !self.exit {
             terminal.draw(|frame| self.draw(frame))?;
             self.handle_events()?;
@@ -47,6 +51,7 @@ impl App {
             .iter()
             .enumerate()
             .map(|(i, m)| {
+                let i = i+1;
                 let content = Line::from(Span::raw(format!("{i}: {m}")));
                 ListItem::new(content)
             })
@@ -68,10 +73,12 @@ impl App {
     pub fn handle_key_event(&mut self, key_event: KeyEvent) {
         match self.input_mode {
             InputMode::Normal => match key_event.code {
-                KeyCode::Char('e') => {
-                    self.input_mode = InputMode::Editing;
-                }
-                KeyCode::Char('q') => {}
+                KeyCode::Char('e') => { self.input_mode = InputMode::Editing; },
+                KeyCode::Char('a') => {self.add_reminder()},
+                KeyCode::Char('d') => {self.delete_reminder()},
+                KeyCode::Char('q') => {self.exit()},
+                KeyCode::Up => {},
+                KeyCode::Down => {},
                 _ => {}
             },
             InputMode::Editing if key_event.kind == KeyEventKind::Press => match key_event.code {
@@ -80,27 +87,26 @@ impl App {
                 KeyCode::Backspace => self.delete_char(),
                 KeyCode::Left => self.move_cursor_left(),
                 KeyCode::Right => self.move_cursor_right(),
-                KeyCode::Esc => self.input_mode = InputMode::Normal,
+                KeyCode::Esc => {self.add_popup = false; self.input_mode = InputMode::Normal},
                 _ => {}
             },
             InputMode::Editing => {}
         }
-        match key_event.code {
-            KeyCode::Char('a') => {self.add_reminder()},
-            KeyCode::Char('d') => {self.delete_reminder()},
-            KeyCode::Char('q') => {self.exit()},
-            KeyCode::Esc => {self.add_popup = false; },
-            _ => {}
-        }
     }
     fn exit(&mut self) { self.exit = true; }
     fn add_reminder(&mut self) {
-        // Create a textbox
         self.add_popup = true;
-        // Allow user to type in the reminder
-        // Add reminder to page
     }
     fn delete_reminder(&mut self) { self.counter -= 1; }
+
+    fn read_reminders(&mut self) {
+        let mut rdr = Reader::from_path("src/reminders.csv").unwrap();
+        for result in rdr.records() {
+            let record = result.unwrap();
+            self.reminders.push(record.as_slice().to_string());
+            self.counter += 1;
+        }
+    }
 }
 
 impl Widget for &App {
