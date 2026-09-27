@@ -15,6 +15,7 @@ impl App {
             .style(match self.input_mode {
                 InputMode::Normal => Style::default(),
                 InputMode::Editing => Style::default().fg(Color::Yellow),
+                InputMode::Deleting => Style::default().fg(Color::Red),
             })
             .block(Block::bordered().title("Input"));
         frame.render_widget(input, centered_area);
@@ -44,6 +45,15 @@ impl App {
                 ],
                 Style::default(),
             ),
+            InputMode::Deleting => (
+                vec!["Press ".into(),
+                     "N".bold(),
+                     " to go back, ".into(),
+                     "Y".bold(),
+                     " to delete ".into(),
+                ],
+                Style::default(),
+                )
         };
         let text = Text::from(Line::from(msg)).patch_style(style);
         let help_message = Paragraph::new(text);
@@ -63,6 +73,7 @@ impl App {
                 // Move one line down, from the border to the input line
                 input_area.y + 1,
             )),
+            InputMode::Deleting => {},
         }
     }
 
@@ -120,7 +131,7 @@ impl App {
     }
 
     pub fn submit_message(&mut self) {
-        self.reminders.push(self.input.clone());
+        self.reminder_list.reminders.push(self.input.clone());
         self.write_reminders();
         self.input.clear();
         self.reset_cursor();
@@ -131,9 +142,13 @@ impl App {
     fn write_reminders(&self) {
         let mut wtr = csv::Writer::from_path("src/reminders.csv").unwrap();
         wtr.write_record(["Reminders"]).unwrap();
-        for reminder in &self.reminders {
+        for reminder in &self.reminder_list.reminders {
             wtr.write_record(&[reminder]).unwrap();
         }
         wtr.flush().unwrap();
+    }
+
+    pub fn delete_popup(&mut self, frame:&mut Frame) {
+        // create a separate delete popup
     }
 }

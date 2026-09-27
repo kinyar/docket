@@ -4,20 +4,29 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::{Constraint, Rect};
 use ratatui::prelude::{Line, Span, Stylize, Text, Widget};
 use ratatui::symbols::border;
-use ratatui::widgets::{Block, List, ListItem, Paragraph};
+use ratatui::widgets::{Block, HighlightSpacing, List, ListItem, ListState, Paragraph};
 use ratatui::{DefaultTerminal, Frame};
 use std::io;
 use csv::Reader;
+use ratatui::style::palette::tailwind::{FUCHSIA};
+use ratatui::style::{Modifier, Style};
 
 #[derive(Debug, Default)]
 pub struct App {
     pub counter: u8,
     pub exit: bool,
-    pub reminders: Vec<String>,
+    pub reminder_list: ReminderList,
     pub input: String,
     pub add_popup: bool,
+    pub delete_popup: bool,
     pub input_mode: InputMode,
     pub character_index: usize,
+}
+
+#[derive(Debug, Default)]
+pub struct ReminderList {
+    pub reminders: Vec<String>,
+    pub state: ListState,
 }
 
 #[derive(Debug, Default)]
@@ -25,6 +34,7 @@ pub enum InputMode {
     #[default]
     Normal,
     Editing,
+    Deleting,
 }
 
 impl App {
@@ -39,15 +49,18 @@ impl App {
         Ok(())
     }
 
-    fn draw(&self, frame:&mut Frame) {
-        frame.render_widget(self, frame.area());
+    fn draw(&mut self, frame:&mut Frame) {
+        frame.render_widget(&* self, frame.area());
         if self.add_popup {
             self.reminder_popup(frame);
+        }
+        if self.delete_popup {
+            self.delete_popup(frame);
         }
 
         let messages_area = frame.area().centered(Constraint::Percentage(100), Constraint::Percentage(70));
         let messages: Vec<ListItem> = self
-            .reminders
+            .reminder_list.reminders
             .iter()
             .enumerate()
             .map(|(i, m)| {
@@ -56,8 +69,11 @@ impl App {
                 ListItem::new(content)
             })
             .collect();
-        let messages = List::new(messages).block(Block::bordered().title(" Reminders "));
-        frame.render_widget(messages, messages_area);
+        let messages = List::new(messages).block(Block::bordered().title(" Reminders "))
+            .highlight_style(Style::new().bg(FUCHSIA.c800).add_modifier(Modifier::BOLD))
+            .highlight_symbol("^-^ ")
+            .highlight_spacing(HighlightSpacing::Always);
+        frame.render_stateful_widget(messages, messages_area,&mut self.reminder_list.state);
     }
 
     fn handle_events(&mut self) -> io::Result<()> {
@@ -77,8 +93,8 @@ impl App {
                 KeyCode::Char('a') => {self.add_reminder()},
                 KeyCode::Char('d') => {self.delete_reminder()},
                 KeyCode::Char('q') => {self.exit()},
-                KeyCode::Up => {},
-                KeyCode::Down => {},
+                KeyCode::Up => {self.select_previous()},
+                KeyCode::Down => {self.select_next()},
                 _ => {}
             },
             InputMode::Editing if key_event.kind == KeyEventKind::Press => match key_event.code {
@@ -90,20 +106,44 @@ impl App {
                 KeyCode::Esc => {self.add_popup = false; self.input_mode = InputMode::Normal},
                 _ => {}
             },
-            InputMode::Editing => {}
+            InputMode::Editing => {},
+            InputMode::Deleting if key_event.kind == KeyEventKind::Press => match key_event.code {
+                // y to confirm, n to go back
+                KeyCode::Char('n') => {self.delete_popup = false; self.input_mode = InputMode::Normal; },
+                KeyCode::Char('y') => {
+                    //Deletion has been confirmed, proceed to delete
+                },
+                _ => {}
+                },
+            InputMode::Deleting => {}
         }
     }
     fn exit(&mut self) { self.exit = true; }
     fn add_reminder(&mut self) {
         self.add_popup = true;
     }
-    fn delete_reminder(&mut self) { self.counter -= 1; }
+    fn delete_reminder(&mut self) {
+        // pop up to ask if sure they want to delete
+        // if yes, delete selected item
+        // remove item from csv file
+        // counter goes down by 1
+        // if no, go back to normal mode
+        self.delete_popup = true;
+    }
+
+    fn select_previous(&mut self) {
+        self.reminder_list.state.select_previous();
+    }
+
+    fn select_next(&mut self) {
+        self.reminder_list.state.select_next();
+    }
 
     fn read_reminders(&mut self) {
         let mut rdr = Reader::from_path("src/reminders.csv").unwrap();
         for result in rdr.records() {
             let record = result.unwrap();
-            self.reminders.push(record.as_slice().to_string());
+            self.reminder_list.reminders.push(record.as_slice().to_string());
             self.counter += 1;
         }
     }
@@ -128,6 +168,11 @@ impl Widget for &App {
         if self.add_popup {
             instructions.push_span("Exit Add ");
             instructions.push_span("<ESC> ".blue().bold());
+        }
+
+        if self.delete_popup {
+            instructions.push_span("Exit Delete ");
+            instructions.push_span("<N> ".blue().bold());
         }
 
         // This is just a space blocker
