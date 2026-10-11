@@ -139,7 +139,7 @@ impl App {
     }
 
     // get rid of unwraps pls
-    fn write_reminders(&self) {
+    pub fn write_reminders(&self) {
         let mut wtr = csv::Writer::from_path("src/reminders.csv").unwrap();
         wtr.write_record(["Reminders"]).unwrap();
         for reminder in &self.reminder_list.reminders {
@@ -150,5 +150,14 @@ impl App {
 
     pub fn delete_popup(&mut self, frame:&mut Frame) {
         // create a separate delete popup
+        let centered_area = frame.area().centered(Constraint::Percentage(60), Constraint::Percentage(20));
+        let delete_message = Paragraph::new("Press 'Backspace' to delete and 'ESC' to go back.")
+            .style(match self.input_mode {
+                InputMode::Normal => Style::default(),
+                InputMode::Editing => Style::default(),
+                InputMode::Deleting => Style::default().fg(Color::Red),
+            })
+            .block(Block::bordered().title("WAIT!! they don't love you like ily"));
+        frame.render_widget(delete_message, centered_area);
     }
 }

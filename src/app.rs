@@ -54,7 +54,7 @@ impl App {
         if self.add_popup {
             self.reminder_popup(frame);
         }
-        if self.delete_popup {
+        else if self.delete_popup {
             self.delete_popup(frame);
         }
 
@@ -89,9 +89,9 @@ impl App {
     pub fn handle_key_event(&mut self, key_event: KeyEvent) {
         match self.input_mode {
             InputMode::Normal => match key_event.code {
-                KeyCode::Char('e') => { self.input_mode = InputMode::Editing; },
-                KeyCode::Char('a') => {self.add_reminder()},
-                KeyCode::Char('d') => {self.delete_reminder()},
+                KeyCode::Char('a') => {self.add_reminder();
+                    self.input_mode = InputMode::Editing},
+                KeyCode::Backspace => {self.delete_reminder()},
                 KeyCode::Char('q') => {self.exit()},
                 KeyCode::Up => {self.select_previous()},
                 KeyCode::Down => {self.select_next()},
@@ -108,15 +108,33 @@ impl App {
             },
             InputMode::Editing => {},
             InputMode::Deleting if key_event.kind == KeyEventKind::Press => match key_event.code {
-                // y to confirm, n to go back
-                KeyCode::Char('n') => {self.delete_popup = false; self.input_mode = InputMode::Normal; },
-                KeyCode::Char('y') => {
-                    //Deletion has been confirmed, proceed to delete
+                // Backspace to confirm, Esc to go back
+                KeyCode::Esc => {self.delete_popup = false; self.input_mode = InputMode::Normal; },
+                KeyCode::Backspace => {
+                    // Deletion has been confirmed, proceed to delete
+                    let index = self.reminder_list.state.selected();
+                    match index {
+                        Some(i) => {self.delete_message(i);
+                        // save state as something has been deleted.
+                            self.write_reminders();
+                            self.delete_popup = false;
+                            self.input_mode = InputMode::Normal;
+                        },
+                        None => {
+                            self.delete_popup = false;
+                            self.input_mode = InputMode::Normal;
+                        },
+                    }
                 },
                 _ => {}
                 },
             InputMode::Deleting => {}
         }
+    }
+
+    fn delete_message(&mut self, index: usize){
+        self.reminder_list.reminders.remove(index);
+        self.counter -= 1;
     }
     fn exit(&mut self) { self.exit = true; }
     fn add_reminder(&mut self) {
@@ -129,6 +147,7 @@ impl App {
         // counter goes down by 1
         // if no, go back to normal mode
         self.delete_popup = true;
+        self.input_mode = InputMode::Deleting;
     }
 
     fn select_previous(&mut self) {
