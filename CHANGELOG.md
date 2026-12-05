@@ -10,3 +10,7 @@ Initial version for docket:
 ### v0.1.2
 - Complete deletion
 - Introduced some tweaks
+
+### v0.1.3
+- Update reminders to save the time they were added.
+- Update app tests and app.

@@ -1,10 +1,9 @@
-use crossterm::event::KeyCode;
-use crate::app::App;
 
 #[cfg(test)]
 mod tests {
+    use crate::app::App;
+    use crossterm::event::KeyCode;
     use csv::Reader;
-    use super::*;
     #[test]
     fn handle_key_event_test() {
         let mut app = App::default();

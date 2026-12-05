@@ -1,3 +1,4 @@
+use chrono::Local;
 use crate::app::{App, InputMode};
 use ratatui::layout::{Constraint, Layout, Position};
 use ratatui::prelude::{Color, Line, Stylize, Text};
@@ -103,10 +104,6 @@ impl App {
     pub fn delete_char(&mut self) {
         let is_not_cursor_leftmost = self.character_index != 0;
         if is_not_cursor_leftmost {
-            // Method "remove" is not used on the saved text for deleting the selected char.
-            // Reason: Using remove on String works on bytes instead of the chars.
-            // Using remove would require special care because of char boundaries.
-
             let current_index = self.character_index;
             let from_left_to_current_index = current_index - 1;
 
@@ -131,7 +128,7 @@ impl App {
     }
 
     pub fn submit_message(&mut self) {
-        self.reminder_list.reminders.push(self.input.clone());
+        self.reminder_list.reminders.push((self.input.clone(), Local::now()));
         self.write_reminders();
         self.input.clear();
         self.reset_cursor();
@@ -141,15 +138,14 @@ impl App {
     // get rid of unwraps pls
     pub fn write_reminders(&self) {
         let mut wtr = csv::Writer::from_path("src/reminders.csv").unwrap();
-        wtr.write_record(["Reminders"]).unwrap();
-        for reminder in &self.reminder_list.reminders {
-            wtr.write_record(&[reminder]).unwrap();
+        wtr.write_record(["Reminders", "Time"]).unwrap();
+        for (reminder, time) in &self.reminder_list.reminders {
+            wtr.write_record(&[reminder, &time.to_rfc3339()]).unwrap();
         }
         wtr.flush().unwrap();
     }
 
     pub fn delete_popup(&mut self, frame:&mut Frame) {
-        // create a separate delete popup
         let centered_area = frame.area().centered(Constraint::Percentage(60), Constraint::Percentage(20));
         let delete_message = Paragraph::new("Press 'Backspace' to delete and 'ESC' to go back.")
             .style(match self.input_mode {

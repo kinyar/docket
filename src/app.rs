@@ -7,6 +7,7 @@ use ratatui::symbols::border;
 use ratatui::widgets::{Block, HighlightSpacing, List, ListItem, ListState, Paragraph};
 use ratatui::{DefaultTerminal, Frame};
 use std::io;
+use chrono::{DateTime, Local};
 use csv::Reader;
 use ratatui::style::palette::tailwind::{FUCHSIA};
 use ratatui::style::{Modifier, Style};
@@ -25,7 +26,7 @@ pub struct App {
 
 #[derive(Debug, Default)]
 pub struct ReminderList {
-    pub reminders: Vec<String>,
+    pub reminders: Vec<(String, DateTime<Local>)>,
     pub state: ListState,
 }
 
@@ -65,6 +66,7 @@ impl App {
             .enumerate()
             .map(|(i, m)| {
                 let i = i+1;
+                let m = &m.0;
                 let content = Line::from(Span::raw(format!("{i}: {m}")));
                 ListItem::new(content)
             })
@@ -162,7 +164,9 @@ impl App {
         let mut rdr = Reader::from_path("src/reminders.csv").unwrap();
         for result in rdr.records() {
             let record = result.unwrap();
-            self.reminder_list.reminders.push(record.as_slice().to_string());
+            let reminder = record[0].to_string();
+            let time = DateTime::parse_from_rfc3339(&record[1]).unwrap().with_timezone(&Local);
+            self.reminder_list.reminders.push((reminder, time));
             self.counter += 1;
         }
     }
