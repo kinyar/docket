@@ -22,6 +22,7 @@ pub struct App {
     pub delete_popup: bool,
     pub input_mode: InputMode,
     pub character_index: usize,
+    pub edit_reminder_popup: bool,
 }
 
 #[derive(Debug, Default)]
@@ -57,6 +58,10 @@ impl App {
         }
         else if self.delete_popup {
             self.delete_popup(frame);
+        }
+        else if self.edit_reminder_popup {
+            self.input_mode = InputMode::Editing;
+            self.edit_reminder_popup(frame);
         }
 
         let messages_area = frame.area().centered(Constraint::Percentage(100), Constraint::Percentage(70));
@@ -97,15 +102,24 @@ impl App {
                 KeyCode::Char('q') => {self.exit()},
                 KeyCode::Up => {self.select_previous()},
                 KeyCode::Down => {self.select_next()},
+                KeyCode::Char('e') => self.edit_reminder(),
                 _ => {}
             },
             InputMode::Editing if key_event.kind == KeyEventKind::Press => match key_event.code {
-                KeyCode::Enter => self.submit_message(),
+                // If the self mode is add then submit message.
+                // If the self mode is edit then call a different function.
+                KeyCode::Enter => {
+                    if self.add_popup {
+                        self.submit_message()
+                    } else if self.edit_reminder_popup {
+                        self.submit_edit_time()
+                    }
+                },
                 KeyCode::Char(to_insert) => self.enter_char(to_insert),
                 KeyCode::Backspace => self.delete_char(),
                 KeyCode::Left => self.move_cursor_left(),
                 KeyCode::Right => self.move_cursor_right(),
-                KeyCode::Esc => {self.add_popup = false; self.input_mode = InputMode::Normal},
+                KeyCode::Esc => {self.add_popup = false; self.edit_reminder_popup = false; self.input_mode = InputMode::Normal},
                 _ => {}
             },
             InputMode::Editing => {},
@@ -134,7 +148,7 @@ impl App {
         }
     }
 
-    fn delete_message(&mut self, index: usize){
+    pub fn delete_message(&mut self, index: usize){
         self.reminder_list.reminders.remove(index);
         self.counter -= 1;
     }
@@ -143,13 +157,17 @@ impl App {
         self.add_popup = true;
     }
     fn delete_reminder(&mut self) {
-        // pop up to ask if sure they want to delete
-        // if yes, delete selected item
-        // remove item from csv file
-        // counter goes down by 1
-        // if no, go back to normal mode
         self.delete_popup = true;
         self.input_mode = InputMode::Deleting;
+    }
+
+    fn edit_reminder(&mut self) {
+        self.edit_reminder_popup = true;
+        // call edit reminder popup
+        // check for selected reminder
+        // take new string for date and time
+        // break string up, convert to datetime
+        // input new reminder at point in list with updated time.
     }
 
     fn select_previous(&mut self) {
@@ -180,10 +198,10 @@ impl Widget for &App {
         let mut instructions = Line::from(vec![
             " Add ".into(),
             "<A>".blue().bold(),
-            " Edit ".into(),
+            " Edit Time ".into(),
             "<E>".blue().bold(),
             " Delete ".into(),
-            "<D>".blue().bold(),
+            "<BCKSPC>".blue().bold(),
             " Quit ".into(),
             "<Q> ".blue().bold(),
         ]);

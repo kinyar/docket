@@ -12,11 +12,18 @@ mod tests {
     }
 
     #[test]
-    fn read_csv_file() {
+    fn read_csv_file_test() {
         let mut rdr = Reader::from_path("src/reminders.csv").unwrap();
         for result in rdr.records() {
             let record = result.unwrap();
             println!("{:?}", record);
         }
+    }
+
+    #[test]
+    fn convert_time_test() {
+        let mut app = App::default();
+        app.input = String::from("17:00 16/08/26");
+        App::convert_time(app.input);
     }
 }

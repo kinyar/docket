@@ -14,3 +14,7 @@ Initial version for docket:
 ### v0.1.3
 - Update reminders to save the time they were added.
 - Update app tests and app.
+
+### v0.1.4
+- Update allowing for users to edit the times of reminders.
+- Include test for the convert time function.

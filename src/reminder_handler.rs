@@ -1,4 +1,4 @@
-use chrono::Local;
+use chrono::{DateTime, Local, NaiveDateTime, NaiveTime, TimeDelta, TimeZone};
 use crate::app::{App, InputMode};
 use ratatui::layout::{Constraint, Layout, Position};
 use ratatui::prelude::{Color, Line, Stylize, Text};
@@ -11,7 +11,6 @@ impl App {
         let centered_area = frame.area().centered(Constraint::Percentage(60), Constraint::Percentage(20));
         // clears out any background in the area before rendering the popup
         frame.render_widget(Clear, centered_area);
-        //Please add your reminder here
         let input = Paragraph::new(self.input.as_str())
             .style(match self.input_mode {
                 InputMode::Normal => Style::default(),
@@ -63,9 +62,6 @@ impl App {
         match self.input_mode {
             // Hide the cursor. `Frame` does this by default, so we don't need to do anything here
             InputMode::Normal => {}
-
-            // Make the cursor visible and ask ratatui to put it at the specified coordinates after
-            // rendering
             #[expect(clippy::cast_possible_truncation)]
             InputMode::Editing => frame.set_cursor_position(Position::new(
                 // Draw the cursor at the current position in the input field.
@@ -127,12 +123,69 @@ impl App {
         self.character_index = 0;
     }
 
+    // submit add message
     pub fn submit_message(&mut self) {
-        self.reminder_list.reminders.push((self.input.clone(), Local::now()));
+        self.reminder_list.reminders.push((self.input.clone(), Self::default_time()));
         self.write_reminders();
         self.input.clear();
         self.reset_cursor();
         self.counter += 1;
+    }
+
+    // submit edit time
+    pub fn submit_edit_time(&mut self) {
+        // take the input string
+        // take selected reminder if no selected reminder close here
+        // update reminder time in list
+        let index = self.reminder_list.state.selected();
+        match index {
+            None => {
+                self.edit_reminder_popup = false;
+                self.input_mode = InputMode::Normal;
+            }
+            Some(i) => {
+                let message = self.reminder_list.reminders[i].0.clone();
+                self.delete_message(i);
+                let input_time = self.input.clone();
+                let date_time = Self::convert_time(input_time);
+                self.reminder_list.reminders.push((message, date_time));
+                self.write_reminders();
+                self.input.clear();
+                self.reset_cursor();
+                self.counter += 1;
+            }
+        }
+    }
+
+    fn default_time() -> DateTime<Local> {
+        let tomorrow = Local::now() + TimeDelta::days(1);
+        let default_time = NaiveTime::from_hms_opt(10, 0, 0).expect("Default time");
+        let reminder_at_time = tomorrow.with_time(default_time).unwrap();
+        // if system time hits this time push reminder
+        reminder_at_time
+    }
+
+    pub fn convert_time(time_string: String) -> DateTime<Local> {
+        // string like 17:00 16/23/26
+        let converted_time;
+        let with_date ;
+        match time_string.split_once(' '){
+            None => { with_date = false; }
+            Some(_) => { with_date = true; }
+        };
+        if with_date {
+            converted_time = NaiveDateTime::parse_from_str(&time_string,"%H:%M %d/%m/%y").unwrap();
+        } else {
+            let time = NaiveTime::parse_from_str(&time_string,"%H:%M").unwrap();
+            // if local time now has passed time then set day to tomorrow
+            if Local::now().time() > time {
+                let tomorrow = Local::now() + TimeDelta::days(1);
+                converted_time = NaiveDateTime::new(tomorrow.date_naive(), time);
+            } else {
+                converted_time = NaiveDateTime::new(Local::now().date_naive(), time);
+            }
+        }
+        Local.from_local_datetime(&converted_time).unwrap()
     }
 
     // get rid of unwraps pls
@@ -155,5 +208,41 @@ impl App {
             })
             .block(Block::bordered().title("WAIT!! they don't love you like ily"));
         frame.render_widget(delete_message, centered_area);
+    }
+
+    pub fn edit_reminder_popup(&mut self, frame:&mut Frame) {
+        let centered_area = frame.area().centered(Constraint::Percentage(60), Constraint::Percentage(20));
+        // clears out any background in the area before rendering the popup
+        frame.render_widget(Clear, centered_area);
+        let input = Paragraph::new(self.input.as_str())
+            .style(Style::default().fg(Color::Yellow))
+            .block(Block::bordered().title(" Time manipulation(HH:MM) or (HH:MM dd/mm/yy) "));
+        frame.render_widget(input, centered_area);
+        // Handling input
+        let layout = Layout::vertical([Constraint::Length(1)]);
+        let [help_area] = frame.area().layout(&layout);
+        let input_area = centered_area;
+
+        let (msg, style) =(
+                vec![
+                    "Press ".into(),
+                    "Esc".bold(),
+                    " to stop editing, ".into(),
+                    "Enter".bold(),
+                    " to update the time.".into(),
+                ],
+                Style::default(),
+            );
+        let text = Text::from(Line::from(msg)).patch_style(style);
+        let help_message = Paragraph::new(text);
+        frame.render_widget(help_message, help_area);
+
+        frame.set_cursor_position(Position::new(
+            // Draw the cursor at the current position in the input field.
+            // This position can be controlled via the left and right arrow key
+            input_area.x + self.character_index as u16 + 1,
+            // Move one line down, from the border to the input line
+            input_area.y + 1,
+        ))
     }
 }
