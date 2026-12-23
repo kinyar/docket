@@ -2,6 +2,7 @@ mod app;
 mod app_tests;
 mod reminder_handler;
 mod notification;
+mod store;
 
 use std::io;
 use crate::app::App;

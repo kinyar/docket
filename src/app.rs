@@ -7,11 +7,13 @@ use ratatui::symbols::border;
 use ratatui::widgets::{Block, HighlightSpacing, List, ListItem, ListState, Paragraph};
 use ratatui::{DefaultTerminal, Frame};
 use std::io;
+use std::time::Duration;
 use chrono::{DateTime, Local};
 use csv::Reader;
 use ratatui::style::palette::tailwind::{FUCHSIA};
 use ratatui::style::{Modifier, Style};
 use crate::notification::notification_popup;
+use crate::store::csv_path;
 
 #[derive(Debug, Default)]
 pub struct App {
@@ -28,7 +30,7 @@ pub struct App {
 
 #[derive(Debug, Default)]
 pub struct ReminderList {
-    pub reminders: Vec<(String, DateTime<Local>)>,
+    pub reminders: Vec<(String, DateTime<Local>, bool)>,
     pub state: ListState,
 }
 
@@ -40,13 +42,16 @@ pub enum InputMode {
     Deleting,
 }
 
+const MAX_SNOOZE: Duration = Duration::from_hours(1); // re-check at least this often
+const IDLE_SNOOZE: Duration = Duration::from_secs(3600); // no reminders at all
+
 impl App {
     pub fn run(&mut self, terminal: &mut DefaultTerminal) -> io::Result<()> {
         //read from csv
         //add reminders to reminders list
         self.read_reminders();
+        self.check_for_notifications();
         while !self.exit {
-            self.check_time();
             terminal.draw(|frame| self.draw(frame))?;
             self.handle_events()?;
         }
@@ -86,12 +91,20 @@ impl App {
     }
 
     fn handle_events(&mut self) -> io::Result<()> {
-        match event::read()? {
-            Event::Key(key_event) if key_event.kind == KeyEventKind::Press => {
-                self.handle_key_event(key_event)
+        let wait = self
+            .time_until_next_notification()
+            .unwrap_or(IDLE_SNOOZE)
+            .min(MAX_SNOOZE);
+
+        if event::poll(wait)? {
+            if let Event::Key(key_event) = event::read()? {
+                if key_event.kind == KeyEventKind::Press {
+                    self.handle_key_event(key_event);
+                }
             }
-            _ => {}
-        };
+        }
+
+        self.check_for_notifications();
         Ok(())
     }
 
@@ -155,11 +168,31 @@ impl App {
         self.counter -= 1;
     }
 
-    fn check_time(&self) {
-        for (reminder, time) in &self.reminder_list.reminders {
-            if time.clone() <= Local::now() {
+    fn time_until_next_notification(&self) -> Option<Duration> {
+        let now = Local::now();
+        self.reminder_list
+            .reminders
+            .iter()
+            .filter(|(_, _, fired)| !fired)
+            .map(|(_, time, _)| *time)
+            .min()
+            .map(|first| (first - now).to_std().unwrap_or(Duration::ZERO))
+    }
+
+    fn check_for_notifications(&mut self) {
+        let now = Local::now();
+        let mut changed = false;
+
+        for (reminder, time, fired) in self.reminder_list.reminders.iter_mut() {
+            if !*fired && *time <= now {
                 notification_popup(reminder.clone());
+                *fired = true;
+                changed = true;
             }
+        }
+
+        if changed {
+            self.write_reminders();
         }
     }
 
@@ -190,12 +223,17 @@ impl App {
     }
 
     fn read_reminders(&mut self) {
-        let mut rdr = Reader::from_path("src/reminders.csv").unwrap();
+        let path = csv_path();
+        if !path.exists() {
+            return; // first run, nothing to load
+        }
+        let mut rdr = Reader::from_path(path).unwrap();
         for result in rdr.records() {
             let record = result.unwrap();
             let reminder = record[0].to_string();
             let time = DateTime::parse_from_rfc3339(&record[1]).unwrap().with_timezone(&Local);
-            self.reminder_list.reminders.push((reminder, time));
+            let fired = record.get(2) == Some("true");
+            self.reminder_list.reminders.push((reminder, time, fired));
             self.counter += 1;
         }
     }

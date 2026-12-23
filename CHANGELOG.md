@@ -21,3 +21,11 @@ Initial version for docket:
 
 ### v0.1.5
 - Add notifications so that users can see a popup when a reminder is due.
+
+### v0.2.0
+- Order the reminders in the csv file by date earliest to latest.
+- Update the path name to the reminders.csv file
+- Calculate the time between the first reminder in the list and the local time now and
+  add a fired bool to reminders to see if they've been fired already.
+- Add a snooze until the next reminder is due then fire a notification when it is due with the reminder.
+- Update write and read to include fired or not fired flags.

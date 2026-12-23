@@ -1,5 +1,6 @@
 use notify_rust::Notification;
 
+// update to include a tick to complete or snooze
 pub fn notification_popup(reminder: String) {
     let reminder_message = format!("Psst, it's time to {}", reminder);
     Notification::new()
@@ -8,4 +9,3 @@ pub fn notification_popup(reminder: String) {
         .show().unwrap();
 }
 
-// if the csv time hits the system time call notification popup with reminder

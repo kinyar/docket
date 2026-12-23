@@ -5,6 +5,7 @@ use ratatui::prelude::{Color, Line, Stylize, Text};
 use ratatui::style::{Modifier, Style};
 use ratatui::widgets::{Block, Clear, Paragraph};
 use ratatui::Frame;
+use crate::store::csv_path;
 
 impl App {
     pub fn reminder_popup(&self, frame:&mut Frame, ) {
@@ -125,7 +126,7 @@ impl App {
 
     // submit add message
     pub fn submit_message(&mut self) {
-        self.reminder_list.reminders.push((self.input.clone(), Self::default_time()));
+        self.reminder_list.reminders.push((self.input.clone(), Self::default_time(), false));
         self.write_reminders();
         self.input.clear();
         self.reset_cursor();
@@ -148,7 +149,7 @@ impl App {
                 self.delete_message(i);
                 let input_time = self.input.clone();
                 let date_time = Self::convert_time(input_time);
-                self.reminder_list.reminders.push((message, date_time));
+                self.reminder_list.reminders.push((message, date_time, false));
                 self.write_reminders();
                 self.input.clear();
                 self.reset_cursor();
@@ -189,11 +190,14 @@ impl App {
     }
 
     // get rid of unwraps pls
-    pub fn write_reminders(&self) {
-        let mut wtr = csv::Writer::from_path("src/reminders.csv").unwrap();
-        wtr.write_record(["Reminders", "Time"]).unwrap();
-        for (reminder, time) in &self.reminder_list.reminders {
-            wtr.write_record(&[reminder, &time.to_rfc3339()]).unwrap();
+    pub fn write_reminders(&mut self) {
+        // earliest to latest
+        self.reminder_list.reminders.sort_by_key(|(_, time, _)| *time);
+
+        let mut wtr = csv::Writer::from_path(csv_path()).unwrap();
+        wtr.write_record(["Reminders", "Time", "Notified"]).unwrap();
+        for (reminder, time, fired) in &self.reminder_list.reminders {
+            wtr.write_record(&[reminder, &time.to_rfc3339(), &fired.to_string()]).unwrap();
         }
         wtr.flush().unwrap();
     }
