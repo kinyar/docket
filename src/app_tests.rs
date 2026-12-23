@@ -2,8 +2,10 @@
 #[cfg(test)]
 mod tests {
     use crate::app::App;
+    use crate::notification::{notification_popup};
     use crossterm::event::KeyCode;
     use csv::Reader;
+
     #[test]
     fn handle_key_event_test() {
         let mut app = App::default();
@@ -25,5 +27,12 @@ mod tests {
         let mut app = App::default();
         app.input = String::from("17:00 16/08/26");
         App::convert_time(app.input);
+    }
+
+    #[test]
+    fn notify_rust_test() {
+        notify_rust::set_application("com.apple.Terminal").unwrap();
+        let reminder = "Wash the dishes".to_string();
+        notification_popup(reminder);
     }
 }

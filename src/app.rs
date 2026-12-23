@@ -11,6 +11,7 @@ use chrono::{DateTime, Local};
 use csv::Reader;
 use ratatui::style::palette::tailwind::{FUCHSIA};
 use ratatui::style::{Modifier, Style};
+use crate::notification::notification_popup;
 
 #[derive(Debug, Default)]
 pub struct App {
@@ -45,6 +46,7 @@ impl App {
         //add reminders to reminders list
         self.read_reminders();
         while !self.exit {
+            self.check_time();
             terminal.draw(|frame| self.draw(frame))?;
             self.handle_events()?;
         }
@@ -152,6 +154,15 @@ impl App {
         self.reminder_list.reminders.remove(index);
         self.counter -= 1;
     }
+
+    fn check_time(&self) {
+        for (reminder, time) in &self.reminder_list.reminders {
+            if time.clone() <= Local::now() {
+                notification_popup(reminder.clone());
+            }
+        }
+    }
+
     fn exit(&mut self) { self.exit = true; }
     fn add_reminder(&mut self) {
         self.add_popup = true;

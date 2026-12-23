@@ -1,6 +1,6 @@
 ### v0.1.0
 Initial version for docket:
-- Includes adding a new reminder,
+- Includes adding a new reminder.
 - Counter increments after reminder is added,
 
 ### v0.1.1
@@ -18,3 +18,6 @@ Initial version for docket:
 ### v0.1.4
 - Update allowing for users to edit the times of reminders.
 - Include test for the convert time function.
+
+### v0.1.5
+- Add notifications so that users can see a popup when a reminder is due.
