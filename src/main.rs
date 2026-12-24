@@ -8,6 +8,9 @@ use std::io;
 use crate::app::App;
 
 fn main() -> io::Result<()> {
-    notify_rust::set_application("com.apple.Terminal").unwrap();
+    #[cfg(target_os = "macos")]
+    {
+        let _ = notify_rust::set_application("com.apple.Terminal");
+    }
     ratatui::run(|terminal| App::default().run(terminal))
 }

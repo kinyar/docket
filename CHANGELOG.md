@@ -29,3 +29,6 @@ Initial version for docket:
   add a fired bool to reminders to see if they've been fired already.
 - Add a snooze until the next reminder is due then fire a notification when it is due with the reminder.
 - Update write and read to include fired or not fired flags.
+
+### v1.0.0
+- Add Readme, license and update notifications to not just work on Mac.

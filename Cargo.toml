@@ -1,8 +1,9 @@
 [package]
 name = "docket"
-version = "0.2.0"
+version = "1.0.0"
 edition = "2024"
-description = "A simple CLI reminder app."
+description = "A terminal reminder app with desktop notifications."
+license = "MIT"
 
 [dependencies]
 crossterm = "0.29.0"
